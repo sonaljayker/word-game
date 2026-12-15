@@ -20,10 +20,17 @@ import {
   getKeyboardStatuses,
   submitGuess,
 } from '../engine';
+import {
+  playInvalidSound,
+  playKeySound,
+  playLossSound,
+  playWinSound,
+} from '../../../utils/sound';
 
 interface UseWordGameOptions {
   hardMode: boolean;
   reducedMotion: boolean;
+  soundEnabled: boolean;
   isModalOpen: boolean;
   onGameComplete?: () => void;
 }
@@ -31,6 +38,7 @@ interface UseWordGameOptions {
 export function useWordGame({
   hardMode,
   reducedMotion,
+  soundEnabled,
   isModalOpen,
   onGameComplete,
 }: UseWordGameOptions) {
@@ -117,7 +125,10 @@ export function useWordGame({
       if (activeSession.status !== 'playing') return;
 
       if (key === 'BACKSPACE') {
-        setCurrentGuess((prev) => prev.slice(0, -1));
+        if (currentGuess.length > 0) {
+          playKeySound(soundEnabled);
+          setCurrentGuess((prev) => prev.slice(0, -1));
+        }
         return;
       }
 
@@ -126,10 +137,13 @@ export function useWordGame({
         const result = submitGuess(activeSession, currentGuess, { hardMode });
 
         if (!result.accepted) {
+          playInvalidSound(soundEnabled);
           triggerRowShake(rowIndex);
           showToast(result.errorMessage ?? 'Invalid guess');
           return;
         }
+
+        playKeySound(soundEnabled);
 
         const revealDuration = reducedMotion ? 0 : 480;
         setCurrentGuess('');
@@ -163,9 +177,15 @@ export function useWordGame({
           setIsAnimating(false);
 
           if (result.state.status !== 'playing') {
-            if (result.state.status === 'won' && !reducedMotion) {
-              setWinningRowIndex(rowIndex);
-              window.setTimeout(() => setWinningRowIndex(null), 700);
+            if (result.state.status === 'won') {
+              playWinSound(soundEnabled);
+              if (!reducedMotion) {
+                setWinningRowIndex(rowIndex);
+                window.setTimeout(() => setWinningRowIndex(null), 700);
+              }
+            } else {
+              playLossSound(soundEnabled);
+              showToast(result.state.answer);
             }
 
             const updatedStats = recordCompletedGame(mode, {
@@ -175,10 +195,6 @@ export function useWordGame({
               completedAt: new Date().toISOString(),
             });
             setStatistics(updatedStats);
-
-            if (result.state.status === 'lost') {
-              showToast(result.state.answer);
-            }
 
             if (onGameComplete) {
               window.setTimeout(onGameComplete, reducedMotion ? 100 : 450);
@@ -190,6 +206,7 @@ export function useWordGame({
       }
 
       if (/^[A-Z]$/.test(key) && currentGuess.length < activeSession.wordLength) {
+        playKeySound(soundEnabled);
         setCurrentGuess((prev) => prev + key);
       }
     },
@@ -206,6 +223,7 @@ export function useWordGame({
       practiceSession.sessionNumber,
       reducedMotion,
       showToast,
+      soundEnabled,
       triggerRowShake,
     ],
   );

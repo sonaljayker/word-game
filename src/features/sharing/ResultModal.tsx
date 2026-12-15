@@ -11,6 +11,7 @@ interface ResultModalProps {
   answer: string;
   attemptsUsed: number;
   maxAttempts?: number;
+  sharePreview?: string;
   onShare: () => void;
   onNewPracticeGame?: () => void;
   shareFeedback?: string | null;
@@ -24,6 +25,7 @@ export function ResultModal({
   answer,
   attemptsUsed,
   maxAttempts = 6,
+  sharePreview,
   onShare,
   onNewPracticeGame,
   shareFeedback = null,
@@ -45,6 +47,15 @@ export function ResultModal({
             {answer}
           </p>
         </div>
+
+        {sharePreview && (
+          <pre
+            aria-label="Shareable pattern preview"
+            className="mx-auto inline-block rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-left font-sans text-sm leading-snug text-[var(--color-text-primary)] whitespace-pre-wrap"
+          >
+            {sharePreview}
+          </pre>
+        )}
 
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
           <Button variant="primary" onClick={onShare}>

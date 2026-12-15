@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Header } from '../components/Header/Header';
 import { AppLayout } from '../components/Layout/AppLayout';
 import { ModeTabs } from '../components/Navigation/ModeTabs';
@@ -9,6 +9,10 @@ import { useWordGame } from '../features/game/hooks/useWordGame';
 import { HelpModal } from '../features/help/HelpModal';
 import { SettingsModal } from '../features/settings/SettingsModal';
 import { ResultModal } from '../features/sharing/ResultModal';
+import {
+  formatShareText,
+  shareGameResult,
+} from '../features/sharing/share.service';
 import { StatisticsModal } from '../features/statistics/StatisticsModal';
 import type { ModalType } from '../types';
 import { ThemeProvider, useThemeSettings } from './providers/ThemeProvider';
@@ -16,10 +20,13 @@ import { ThemeProvider, useThemeSettings } from './providers/ThemeProvider';
 function WordGameShell() {
   const { settings } = useThemeSettings();
   const [activeModal, setActiveModal] = useState<ModalType>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const {
     mode,
     activeSession,
+    dailySession,
+    practiceSession,
     statistics,
     currentGuess,
     invalidRowIndex,
@@ -29,19 +36,54 @@ function WordGameShell() {
     toastMessage,
     keyStatuses,
     sessionLabel,
-    showToast,
     handleKey,
     switchMode,
     handleNewPracticeGame,
   } = useWordGame({
     hardMode: settings.hardMode,
     reducedMotion: settings.reducedMotion,
+    soundEnabled: settings.soundEnabled,
     isModalOpen: activeModal !== null,
-    onGameComplete: () => setActiveModal('result'),
+    onGameComplete: () => {
+      setShareFeedback(null);
+      setActiveModal('result');
+    },
   });
 
   const attemptsRemaining =
     activeSession.maxAttempts - activeSession.guesses.length;
+
+  const shareText = useMemo(() => {
+    if (activeSession.status === 'playing') return '';
+    return formatShareText({
+      mode,
+      puzzleNumber: dailySession.puzzleNumber,
+      sessionNumber: practiceSession.sessionNumber,
+      guesses: activeSession.guesses,
+      status: activeSession.status,
+      maxAttempts: activeSession.maxAttempts,
+      highContrast: settings.highContrast,
+      hardMode: settings.hardMode,
+    });
+  }, [
+    activeSession.guesses,
+    activeSession.maxAttempts,
+    activeSession.status,
+    dailySession.puzzleNumber,
+    mode,
+    practiceSession.sessionNumber,
+    settings.hardMode,
+    settings.highContrast,
+  ]);
+
+  const handleShare = async () => {
+    if (!shareText) return;
+    const outcome = await shareGameResult(shareText);
+    setShareFeedback(outcome.message);
+    window.setTimeout(() => {
+      setShareFeedback((prev) => (prev === outcome.message ? null : prev));
+    }, 2500);
+  };
 
   return (
     <AppLayout
@@ -70,7 +112,10 @@ function WordGameShell() {
           }
           onOpenResult={
             activeSession.status !== 'playing'
-              ? () => setActiveModal('result')
+              ? () => {
+                  setShareFeedback(null);
+                  setActiveModal('result');
+                }
               : undefined
           }
         />
@@ -129,7 +174,11 @@ function WordGameShell() {
         answer={activeSession.answer}
         attemptsUsed={activeSession.guesses.length}
         maxAttempts={activeSession.maxAttempts}
-        onShare={() => showToast('Sharing will be wired in Phase 4')}
+        sharePreview={shareText}
+        shareFeedback={shareFeedback}
+        onShare={() => {
+          void handleShare();
+        }}
         onNewPracticeGame={
           mode === 'practice'
             ? () => {
