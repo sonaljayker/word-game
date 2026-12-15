@@ -5,6 +5,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage,
+} from '../../services/storage.service';
 import type { SettingsState, ThemePreference } from '../../types';
 
 interface ThemeContextValue {
@@ -25,6 +30,18 @@ const DEFAULT_SETTINGS: SettingsState = {
   reducedMotion: false,
 };
 
+function isValidSettings(value: unknown): value is SettingsState {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Partial<SettingsState>;
+  return (
+    (v.theme === 'light' || v.theme === 'dark' || v.theme === 'system') &&
+    typeof v.soundEnabled === 'boolean' &&
+    typeof v.hardMode === 'boolean' &&
+    typeof v.highContrast === 'boolean' &&
+    typeof v.reducedMotion === 'boolean'
+  );
+}
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getSystemTheme(): 'light' | 'dark' {
@@ -37,7 +54,11 @@ function getSystemTheme(): 'light' | 'dark' {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<SettingsState>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<SettingsState>(() =>
+    readStorage<SettingsState>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS, {
+      validator: isValidSettings,
+    }),
+  );
   const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(getSystemTheme);
 
   useEffect(() => {
@@ -48,6 +69,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
     mediaQuery.addEventListener('change', handleChange);
     return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEYS.SETTINGS) {
+        setSettings(
+          readStorage<SettingsState>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS, {
+            validator: isValidSettings,
+          }),
+        );
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const resolvedTheme: 'light' | 'dark' =
@@ -61,14 +96,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [resolvedTheme, settings.highContrast, settings.reducedMotion]);
 
   const setTheme = (theme: ThemePreference) => {
-    setSettings((prev) => ({ ...prev, theme }));
+    setSettings((prev) => {
+      const next = { ...prev, theme };
+      writeStorage(STORAGE_KEYS.SETTINGS, next);
+      return next;
+    });
   };
 
   const updateSetting = <K extends keyof SettingsState>(
     key: K,
     value: SettingsState[K],
   ) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
+    setSettings((prev) => {
+      const next = { ...prev, [key]: value };
+      writeStorage(STORAGE_KEYS.SETTINGS, next);
+      return next;
+    });
   };
 
   return (
