@@ -1,0 +1,128 @@
+@keyframes tile-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tile-flip {
+  0% {
+    transform: rotateX(0deg);
+  }
+  49% {
+    transform: rotateX(90deg);
+  }
+  51% {
+    transform: rotateX(90deg);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+@keyframes row-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15%,
+  45%,
+  75% {
+    transform: translateX(-6px);
+  }
+  30%,
+  60%,
+  90% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes tile-bounce {
+  0%,
+  20%,
+  50%,
+  80%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-16px);
+  }
+  60% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes modal-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes key-press {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.93);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-tile-pop {
+  animation: tile-pop 120ms ease-out;
+}
+
+.animate-tile-flip {
+  animation: tile-flip 300ms ease-in-out forwards;
+}
+
+.animate-row-shake {
+  animation: row-shake 400ms ease-in-out;
+}
+
+.animate-tile-bounce {
+  animation: tile-bounce 600ms ease-in-out;
+}
+
+.animate-modal-enter {
+  animation: modal-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-key-press {
+  animation: key-press 100ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tile-pop,
+  .animate-tile-flip,
+  .animate-row-shake,
+  .animate-tile-bounce,
+  .animate-modal-enter,
+  .animate-key-press {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+[data-reduced-motion='true'] .animate-tile-pop,
+[data-reduced-motion='true'] .animate-tile-flip,
+[data-reduced-motion='true'] .animate-row-shake,
+[data-reduced-motion='true'] .animate-tile-bounce,
+[data-reduced-motion='true'] .animate-modal-enter,
+[data-reduced-motion='true'] .animate-key-press {
+  animation: none !important;
+  transition: none !important;
+}
