@@ -128,7 +128,7 @@ describe('LexiGrid App Integration', () => {
     expect(screen.getByText('Session #2')).toBeInTheDocument();
   });
 
-  it('navigates to About Us and Contact Us pages and validates contact form', async () => {
+  it('navigates to About Us and Contact Us pages and displays direct contact email', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -148,45 +148,23 @@ describe('LexiGrid App Integration', () => {
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/contact');
 
-    // Submit empty form to verify validation errors
-    await user.click(screen.getByRole('button', { name: 'Send Message' }));
-    expect(screen.getByText('Please enter your name.')).toBeInTheDocument();
+    const emailLink = screen.getByRole('link', { name: 'drdemodemon@gmail.com' });
+    expect(emailLink).toHaveAttribute(
+      'href',
+      expect.stringContaining('mailto:drdemodemon@gmail.com'),
+    );
     expect(
-      screen.getByText('Please enter your email address.'),
+      screen.getByRole('link', { name: 'Send Email' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('mailto:drdemodemon@gmail.com'),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Copy Email' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Please enter a message.')).toBeInTheDocument();
 
-    // Mock /api/contact response for valid submission
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-
-    // Fill out valid contact form (also verifies physical keyboard typing doesn't trigger game)
-    await user.type(screen.getByLabelText('Name'), 'Alex Rivera');
-    await user.type(screen.getByLabelText('Email'), 'alex@example.com');
-    await user.selectOptions(screen.getByLabelText('Topic'), 'bug');
-    await user.type(
-      screen.getByLabelText('Message'),
-      'Testing the contact form submission flow.',
-    );
-    await user.click(screen.getByRole('button', { name: 'Send Message' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Message Received' }),
-      ).toBeInTheDocument();
-    });
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/contact',
-      expect.objectContaining({ method: 'POST' }),
-    );
-    expect(screen.getByText(/Alex Rivera/)).toBeInTheDocument();
-
-    // Return to Game via button
-    await user.click(screen.getByRole('button', { name: 'Return to Game' }));
+    // Return to Game via Back to Game button
+    await user.click(screen.getByRole('button', { name: 'Back to Game' }));
     expect(screen.getByRole('tab', { name: 'Daily Challenge' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
   });
