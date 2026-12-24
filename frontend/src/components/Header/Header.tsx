@@ -5,17 +5,24 @@ interface HeaderProps {
   onOpenHelp: () => void;
   onOpenStats: () => void;
   onOpenSettings: () => void;
+  onNavigateHome?: () => void;
 }
 
 export function Header({
   onOpenHelp,
   onOpenStats,
   onOpenSettings,
+  onNavigateHome,
 }: HeaderProps) {
   return (
     <header className="w-full border-b border-[var(--color-border)] bg-[var(--color-bg)]">
       <div className="mx-auto flex h-16 max-w-2xl items-center justify-between px-4">
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onNavigateHome}
+          aria-label="LexiGrid Home"
+          className="flex items-center gap-2.5 rounded-lg py-1 pr-2 text-left transition-opacity hover:opacity-85 cursor-pointer"
+        >
           <div
             className="grid grid-cols-2 gap-0.5 rounded-lg bg-[var(--color-surface)] p-1 border border-[var(--color-border)]"
             aria-hidden="true"
@@ -28,7 +35,7 @@ export function Header({
           <span className="text-[24px] font-bold tracking-tight text-[var(--color-text-primary)] leading-none">
             LexiGrid
           </span>
-        </div>
+        </button>
 
         <nav aria-label="Header actions" className="flex items-center gap-1">
           <Button

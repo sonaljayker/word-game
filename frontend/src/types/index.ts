@@ -8,6 +8,8 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 export type ModalType = 'help' | 'statistics' | 'settings' | 'result' | null;
 
+export type AppPage = 'game' | 'about' | 'contact';
+
 export interface TileData {
   letter: string;
   status: TileStatus;

@@ -87,3 +87,50 @@ export async function submitPracticeGuessRemote(payload: {
   if (!res) return null;
   return (await res.json()) as RemoteGuessResponse;
 }
+
+export interface ContactSubmissionResult {
+  ok: boolean;
+  errorMessage?: string;
+}
+
+export async function submitContactMessage(payload: {
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+}): Promise<ContactSubmissionResult> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/contact`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    10_000,
+  );
+
+  if (!res) {
+    return {
+      ok: false,
+      errorMessage:
+        'Unable to reach the server. Please check your connection and try again.',
+    };
+  }
+
+  try {
+    const data = (await res.json()) as ContactSubmissionResult;
+    if (!res.ok) {
+      return {
+        ok: false,
+        errorMessage:
+          data.errorMessage || 'Failed to send message. Please try again.',
+      };
+    }
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      errorMessage: 'Unexpected response from server. Please try again.',
+    };
+  }
+}

@@ -14,6 +14,11 @@ import {
   createPracticePuzzle,
   getPracticePuzzle,
 } from './store/practice-store.js';
+import {
+  SmtpNotConfiguredError,
+  sendContactEmail,
+  type ContactEmailPayload,
+} from './services/mail.service.js';
 
 interface GuessRequestBody {
   puzzleId?: unknown;
@@ -92,7 +97,14 @@ function processGuessSubmission(
   };
 }
 
-export function createApp() {
+interface CreateAppOptions {
+  sendEmail?: (payload: ContactEmailPayload) => Promise<void>;
+}
+
+const CONTACT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function createApp(options: CreateAppOptions = {}) {
+  const sendEmail = options.sendEmail ?? sendContactEmail;
   const app = express();
 
   app.use(cors());
@@ -178,6 +190,52 @@ export function createApp() {
     );
 
     res.status(result.accepted ? 200 : 400).json(result);
+  });
+
+  app.post('/api/contact', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const topic = typeof body.topic === 'string' ? body.topic.trim() : 'feedback';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+
+    if (!name) {
+      res.status(400).json({ ok: false, errorMessage: 'Name is required.' });
+      return;
+    }
+    if (!email || !CONTACT_EMAIL_PATTERN.test(email)) {
+      res
+        .status(400)
+        .json({ ok: false, errorMessage: 'A valid email address is required.' });
+      return;
+    }
+    if (message.length < 10) {
+      res.status(400).json({
+        ok: false,
+        errorMessage: 'Message must be at least 10 characters.',
+      });
+      return;
+    }
+
+    try {
+      await sendEmail({ name, email, topic, message });
+      res.status(200).json({ ok: true });
+    } catch (error) {
+      if (error instanceof SmtpNotConfiguredError) {
+        res.status(503).json({
+          ok: false,
+          errorCode: 'SMTP_NOT_CONFIGURED',
+          errorMessage: error.message,
+        });
+        return;
+      }
+      console.error('Failed to send contact email:', error);
+      res.status(500).json({
+        ok: false,
+        errorCode: 'EMAIL_SEND_FAILED',
+        errorMessage: 'Failed to send message. Please try again later.',
+      });
+    }
   });
 
   return app;

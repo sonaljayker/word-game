@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App';
 import { STORAGE_KEYS, writeStorage } from '../../src/services/storage.service';
 
 describe('LexiGrid App Integration', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
     // Enable reducedMotion so tile reveal completes synchronously in integration tests
     writeStorage(STORAGE_KEYS.SETTINGS, {
       theme: 'light',
@@ -19,6 +20,7 @@ describe('LexiGrid App Integration', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     cleanup();
   });
 
@@ -124,5 +126,68 @@ describe('LexiGrid App Integration', () => {
 
     await user.click(screen.getByRole('button', { name: 'New practice game' }));
     expect(screen.getByText('Session #2')).toBeInTheDocument();
+  });
+
+  it('navigates to About Us and Contact Us pages and validates contact form', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Open About Us from footer
+    await user.click(screen.getByRole('button', { name: 'About Us' }));
+    expect(
+      screen.getByRole('heading', { name: 'About LexiGrid' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Privacy & Local Storage/i)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/about');
+
+    // Navigate to Contact Us from About Us
+    const footerNav = screen.getByRole('navigation', { name: 'Footer navigation' });
+    await user.click(within(footerNav).getByRole('button', { name: 'Contact Us' }));
+    expect(
+      screen.getByRole('heading', { name: 'Contact Us' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/contact');
+
+    // Submit empty form to verify validation errors
+    await user.click(screen.getByRole('button', { name: 'Send Message' }));
+    expect(screen.getByText('Please enter your name.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Please enter your email address.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Please enter a message.')).toBeInTheDocument();
+
+    // Mock /api/contact response for valid submission
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    // Fill out valid contact form (also verifies physical keyboard typing doesn't trigger game)
+    await user.type(screen.getByLabelText('Name'), 'Alex Rivera');
+    await user.type(screen.getByLabelText('Email'), 'alex@example.com');
+    await user.selectOptions(screen.getByLabelText('Topic'), 'bug');
+    await user.type(
+      screen.getByLabelText('Message'),
+      'Testing the contact form submission flow.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Send Message' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Message Received' }),
+      ).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/contact',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(screen.getByText(/Alex Rivera/)).toBeInTheDocument();
+
+    // Return to Game via button
+    await user.click(screen.getByRole('button', { name: 'Return to Game' }));
+    expect(screen.getByRole('tab', { name: 'Daily Challenge' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
   });
 });

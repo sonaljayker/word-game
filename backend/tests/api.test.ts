@@ -58,4 +58,41 @@ describe('LexiGrid Backend API', () => {
     expect(guessRes.body.accepted).toBe(true);
     expect(guessRes.body.evaluatedGuess.statuses).toHaveLength(5);
   });
+
+  it('validates and sends contact form via /api/contact', async () => {
+    const sentPayloads: Array<{
+      name: string;
+      email: string;
+      topic: string;
+      message: string;
+    }> = [];
+    const appWithMailer = createApp({
+      sendEmail: async (payload) => {
+        sentPayloads.push(payload);
+      },
+    });
+
+    const invalidRes = await request(appWithMailer)
+      .post('/api/contact')
+      .send({ name: '', email: 'bad', message: 'short' });
+    expect(invalidRes.status).toBe(400);
+
+    const validRes = await request(appWithMailer)
+      .post('/api/contact')
+      .send({
+        name: 'Alex Rivera',
+        email: 'alex@example.com',
+        topic: 'bug',
+        message: 'Testing the contact form SMTP endpoint.',
+      });
+    expect(validRes.status).toBe(200);
+    expect(validRes.body.ok).toBe(true);
+    expect(sentPayloads).toHaveLength(1);
+    expect(sentPayloads[0]).toEqual({
+      name: 'Alex Rivera',
+      email: 'alex@example.com',
+      topic: 'bug',
+      message: 'Testing the contact form SMTP endpoint.',
+    });
+  });
 });

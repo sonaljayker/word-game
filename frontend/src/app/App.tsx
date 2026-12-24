@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Header } from '../components/Header/Header';
 import { AppLayout } from '../components/Layout/AppLayout';
 import { ModeTabs } from '../components/Navigation/ModeTabs';
@@ -7,6 +7,8 @@ import { GameInfoBar } from '../features/game/components/GameInfoBar';
 import { VirtualKeyboard } from '../features/game/components/VirtualKeyboard';
 import { useWordGame } from '../features/game/hooks/useWordGame';
 import { HelpModal } from '../features/help/HelpModal';
+import { AboutPage } from '../features/pages/AboutPage';
+import { ContactPage } from '../features/pages/ContactPage';
 import { SettingsModal } from '../features/settings/SettingsModal';
 import { ResultModal } from '../features/sharing/ResultModal';
 import {
@@ -14,13 +16,52 @@ import {
   shareGameResult,
 } from '../features/sharing/share.service';
 import { StatisticsModal } from '../features/statistics/StatisticsModal';
-import type { ModalType } from '../types';
+import type { AppPage, ModalType } from '../types';
 import { ThemeProvider, useThemeSettings } from './providers/ThemeProvider';
+
+function resolvePageFromPath(pathname: string): AppPage {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  if (normalized === '/about') return 'about';
+  if (normalized === '/contact') return 'contact';
+  return 'game';
+}
+
+function pathForPage(page: AppPage): string {
+  if (page === 'about') return '/about';
+  if (page === 'contact') return '/contact';
+  return '/';
+}
 
 function WordGameShell() {
   const { settings } = useThemeSettings();
+  const [activePage, setActivePage] = useState<AppPage>(() =>
+    resolvePageFromPath(window.location.pathname),
+  );
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActivePage(resolvePageFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTo = useCallback((page: AppPage) => {
+    setActivePage(page);
+    const targetPath = pathForPage(page);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ page }, '', targetPath);
+    }
+    if (typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } catch {
+        // Ignore in non-browser environments like jsdom
+      }
+    }
+  }, []);
 
   const {
     mode,
@@ -44,7 +85,7 @@ function WordGameShell() {
     hardMode: settings.hardMode,
     reducedMotion: settings.reducedMotion,
     soundEnabled: settings.soundEnabled,
-    isModalOpen: activeModal !== null,
+    isModalOpen: activeModal !== null || activePage !== 'game',
     onGameComplete: () => {
       setShareFeedback(null);
       setActiveModal('result');
@@ -90,65 +131,125 @@ function WordGameShell() {
     <AppLayout
       header={
         <Header
+          onNavigateHome={() => navigateTo('game')}
           onOpenHelp={() => setActiveModal('help')}
           onOpenStats={() => setActiveModal('statistics')}
           onOpenSettings={() => setActiveModal('settings')}
         />
       }
+      footer={
+        <footer className="w-full border-t border-[var(--color-border)] bg-[var(--color-bg)]">
+          <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--color-text-muted)]">
+            <span>LexiGrid &mdash; 5-Letter Word Puzzle</span>
+            <nav aria-label="Footer navigation" className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigateTo('game')}
+                aria-current={activePage === 'game' ? 'page' : undefined}
+                className={`cursor-pointer transition-colors hover:text-[var(--color-text-primary)] ${
+                  activePage === 'game'
+                    ? 'font-semibold text-[var(--color-text-primary)]'
+                    : ''
+                }`}
+              >
+                Play
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('about')}
+                aria-current={activePage === 'about' ? 'page' : undefined}
+                className={`cursor-pointer transition-colors hover:text-[var(--color-text-primary)] ${
+                  activePage === 'about'
+                    ? 'font-semibold text-[var(--color-text-primary)]'
+                    : ''
+                }`}
+              >
+                About Us
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('contact')}
+                aria-current={activePage === 'contact' ? 'page' : undefined}
+                className={`cursor-pointer transition-colors hover:text-[var(--color-text-primary)] ${
+                  activePage === 'contact'
+                    ? 'font-semibold text-[var(--color-text-primary)]'
+                    : ''
+                }`}
+              >
+                Contact Us
+              </button>
+            </nav>
+          </div>
+        </footer>
+      }
     >
-      <div className="flex w-full flex-col items-center gap-3">
-        <h1 className="sr-only text-[28px] font-semibold">
-          LexiGrid Word Puzzle
-        </h1>
-
-        <ModeTabs activeMode={mode} onSelectMode={switchMode} />
-
-        <GameInfoBar
-          mode={mode}
-          sessionLabel={sessionLabel}
-          attemptsRemaining={attemptsRemaining}
-          status={activeSession.status}
-          onNewPracticeGame={
-            mode === 'practice' ? handleNewPracticeGame : undefined
-          }
-          onOpenResult={
-            activeSession.status !== 'playing'
-              ? () => {
-                  setShareFeedback(null);
-                  setActiveModal('result');
-                }
-              : undefined
-          }
+      {activePage === 'about' ? (
+        <AboutPage
+          onBackToGame={() => navigateTo('game')}
+          onNavigateContact={() => navigateTo('contact')}
         />
+      ) : activePage === 'contact' ? (
+        <ContactPage
+          onBackToGame={() => navigateTo('game')}
+          onNavigateAbout={() => navigateTo('about')}
+        />
+      ) : (
+        <>
+          <div className="flex w-full flex-col items-center gap-3">
+            <h1 className="sr-only text-[28px] font-semibold">
+              LexiGrid Word Puzzle
+            </h1>
 
-        <div className="h-7 flex items-center justify-center" aria-live="polite">
-          {toastMessage && (
-            <div className="rounded-lg bg-[var(--color-text-primary)] px-3.5 py-1 text-xs font-semibold text-[var(--color-bg)] shadow-md">
-              {toastMessage}
+            <ModeTabs activeMode={mode} onSelectMode={switchMode} />
+
+            <GameInfoBar
+              mode={mode}
+              sessionLabel={sessionLabel}
+              attemptsRemaining={attemptsRemaining}
+              status={activeSession.status}
+              onNewPracticeGame={
+                mode === 'practice' ? handleNewPracticeGame : undefined
+              }
+              onOpenResult={
+                activeSession.status !== 'playing'
+                  ? () => {
+                      setShareFeedback(null);
+                      setActiveModal('result');
+                    }
+                  : undefined
+              }
+            />
+
+            <div className="h-7 flex items-center justify-center" aria-live="polite">
+              {toastMessage && (
+                <div className="rounded-lg bg-[var(--color-text-primary)] px-3.5 py-1 text-xs font-semibold text-[var(--color-bg)] shadow-md">
+                  {toastMessage}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      <GameBoard
-        guesses={activeSession.guesses}
-        currentGuess={currentGuess}
-        maxAttempts={activeSession.maxAttempts}
-        wordLength={activeSession.wordLength}
-        invalidRowIndex={invalidRowIndex}
-        revealingRowIndex={revealingRowIndex}
-        winningRowIndex={winningRowIndex}
-      />
+          <GameBoard
+            guesses={activeSession.guesses}
+            currentGuess={currentGuess}
+            maxAttempts={activeSession.maxAttempts}
+            wordLength={activeSession.wordLength}
+            invalidRowIndex={invalidRowIndex}
+            revealingRowIndex={revealingRowIndex}
+            winningRowIndex={winningRowIndex}
+          />
 
-      <VirtualKeyboard
-        onKey={handleKey}
-        keyStatuses={keyStatuses}
-        disabled={
-          activeModal !== null ||
-          isAnimating ||
-          activeSession.status !== 'playing'
-        }
-      />
+          <VirtualKeyboard
+            onKey={handleKey}
+            keyStatuses={keyStatuses}
+            disabled={
+              activeModal !== null ||
+              isAnimating ||
+              activeSession.status !== 'playing'
+            }
+          />
+        </>
+      )}
 
       <HelpModal
         isOpen={activeModal === 'help'}
