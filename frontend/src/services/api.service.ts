@@ -22,7 +22,9 @@ export interface RemoteGuessResponse {
   errorMessage?: string;
 }
 
-const API_BASE = '/api';
+const API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
+  '/api';
 
 async function fetchWithTimeout(
   input: string,
